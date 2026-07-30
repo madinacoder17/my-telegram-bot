@@ -6,23 +6,6 @@ import random
 import threading
 import time
 import datetime
-from flask import Flask  # Добавили Flask для обхода портов Render
-
-# --- НАСТРОЙКА ВЕБ-СЕРВЕРА ДЛЯ RENDER ---
-app = Flask(__name__)
-
-@app.route('/')
-def home():
-    return "Бот работает!"
-
-def run_web_server():
-    # Render передает порт в переменных окружения PORT. По умолчанию ставим 8080
-    port = int(os.environ.get("PORT", 8080))
-    app.run(host="0.0.0.0", port=port)
-
-# Запускаем веб-сервер в отдельном потоке, чтобы он не мешал боту
-threading.Thread(target=run_web_server, daemon=True).start()
-# ----------------------------------------
 
 TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN')
 if not TOKEN:
@@ -400,7 +383,6 @@ def handle_messages(message):
             conn.close()
             return
 
-    # Если user_data НАЙДЕН (зайчик уже есть) и пользователь пишет /start
     if text == '/start':
         conn.close()
         bot.send_message(chat_id, "🐰 Зайчик уже ждёт тебя!")
@@ -408,7 +390,6 @@ def handle_messages(message):
 
     status, name, color, satiety, lives, mood, utc_offset = user_data
 
-    # 1. Выбор цвета при создании
     if status == 'creating_color':
         if text in ["белый", "черный", "розовый"]:
             photo_list = PHOTOS[text][:]
@@ -426,7 +407,6 @@ def handle_messages(message):
         else:
             bot.send_message(chat_id, "Выбери цвет на кнопках!", reply_markup=get_color_keyboard())
 
-    # 2. Ввод имени при создании
     elif status == 'creating_name':
         cursor.execute("UPDATE rabbits SET name = ?, status = 'creating_time' WHERE chat_id = ?", (text, chat_id))
         conn.commit()
@@ -438,7 +418,6 @@ def handle_messages(message):
             reply_markup=get_timezone_keyboard()
         )
 
-    # 3. Ввод времени / часового пояса при создании
     elif status == 'creating_time':
         utc_offset = None
 
@@ -486,13 +465,11 @@ def handle_messages(message):
                 reply_markup=get_main_keyboard()
             )
 
-    # 4. Изменение имени через настройки
     elif status == 'changing_name':
         cursor.execute("UPDATE rabbits SET name = ?, status = 'alive' WHERE chat_id = ?", (text, chat_id))
         conn.commit()
         bot.send_message(chat_id, f"Имя успешно изменено на {text}! ✨", reply_markup=get_main_keyboard())
 
-    # 5. Подтверждение полного сброса
     elif status == 'confirm_reset':
         if text == "Да😪":
             current_time = str(time.time())
@@ -509,7 +486,6 @@ def handle_messages(message):
         else:
             bot.send_message(chat_id, "Выбери 'Да😪' или 'Нет😊' на кнопках!", reply_markup=get_reset_confirm_keyboard())
 
-    # 6. Зайчик умер
     elif status == 'dead':
         if text == "❤️ Использовать жизнь":
             if lives > 0:
@@ -531,7 +507,6 @@ def handle_messages(message):
             conn.commit()
             bot.send_message(chat_id, "Создаем нового зайчика!", reply_markup=get_color_keyboard())
 
-    # 7. Основной игровой процесс (зайчик жив)
     elif status == 'alive':
 
         if text == "📊 Состояние зайчика":
@@ -603,8 +578,6 @@ def handle_messages(message):
             bot.send_message(chat_id, reply, reply_markup=get_main_keyboard())
 
     conn.close()
-
-
 
 # --- ТАЙМЕРЫ: голод и жизни ---
 def game_clock():
